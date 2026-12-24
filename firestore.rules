@@ -1,0 +1,424 @@
+rules_version = '2';
+
+// Who can read and write what in the database. Paste this into
+// Firebase console → Firestore Database → Rules whenever it changes.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Invites by email address (always lower case). Members of a group can invite someone to it. Only the person who
+    // signs in with that address, confirmed by Google, can see or remove their invites.
+    match /invites/{email}/groups/{groupId} {
+      allow read, delete: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == email;
+      allow create, update: if request.auth != null
+        && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+        && email == email.lower()
+        && request.resource.data.keys().hasOnly(['groupName', 'invitedBy', 'createdAt'])
+        && request.resource.data.invitedBy == request.auth.uid
+        && request.resource.data.groupName is string
+        && request.resource.data.groupName.size() > 0
+        && request.resource.data.groupName.size() <= 80
+        && request.resource.data.createdAt == request.time;
+    }
+
+    match /groups/{groupId} {
+      // Anyone with the link can see the group's name; nobody can list all groups.
+      allow get: if true;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['name', 'createdBy', 'createdAt'])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 80;
+      // Anyone who has added their calendar to the group can rename it. Only the name can change.
+      allow update: if request.auth != null
+        && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 80;
+
+      match /members/{uid} {
+        // Signed-in people with the link can see the group's busy times,
+        // but each person can only write or remove their own.
+        allow read: if request.auth != null;
+        allow delete: if request.auth != null && request.auth.uid == uid;
+        allow create, update: if request.auth != null
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['name', 'busy', 'updatedAt', 'from'])
+          && request.resource.data.busy is list
+          && request.resource.data.busy.size() <= 1000
+          && (!('from' in request.resource.data) || (request.resource.data.from is string && request.resource.data.from.size() <= 40));
+      }
+
+      // Group events: members can see them, create them, and mark only themselves as going.
+      // Only the person who created an event can delete it.
+      match /events/{eventId} {
+        allow read: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+        allow create: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          && request.resource.data.keys().hasOnly(['title', 'location', 'notes', 'start', 'end', 'createdBy', 'createdByName', 'createdAt', 'attendees'])
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 80
+          && request.resource.data.location is string
+          && request.resource.data.location.size() <= 100
+          && request.resource.data.notes is string
+          && request.resource.data.notes.size() <= 300
+          && request.resource.data.start is timestamp
+          && request.resource.data.end is timestamp
+          && request.resource.data.end > request.resource.data.start
+          && request.resource.data.attendees.size() == 0;
+        allow update: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attendees'])
+          && request.resource.data.attendees.diff(resource.data.attendees).affectedKeys().hasOnly([request.auth.uid]);
+        // The person who created an event can change its details (and it is marked edited).
+        allow update: if request.auth != null
+          && resource.data.createdBy == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'location', 'notes', 'start', 'end', 'editedAt'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 80
+          && request.resource.data.location is string
+          && request.resource.data.location.size() <= 100
+          && request.resource.data.notes is string
+          && request.resource.data.notes.size() <= 300
+          && request.resource.data.start is timestamp
+          && request.resource.data.end is timestamp
+          && request.resource.data.end > request.resource.data.start
+          && request.resource.data.editedAt == request.time;
+        allow delete: if request.auth != null && resource.data.createdBy == request.auth.uid;
+
+        // Comments under an event. Members can read and post them; only the writer can edit or delete
+        // one; anyone in the group can react, and each person only changes their own reactions.
+        match /comments/{commentId} {
+          allow read: if request.auth != null
+            && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+          allow create: if request.auth != null
+            && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+            && exists(/databases/$(database)/documents/groups/$(groupId)/events/$(eventId))
+            && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'createdAt', 'reactions'])
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.name is string
+            && request.resource.data.name.size() <= 100
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 300
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.reactions.size() == 0;
+          allow update: if request.auth != null
+            && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+            && resource.data.uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 300
+            && request.resource.data.editedAt == request.time;
+          allow update: if request.auth != null
+            && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+            && request.resource.data.reactions.diff(resource.data.reactions).affectedKeys().hasOnly([request.auth.uid])
+            && request.resource.data.reactions[request.auth.uid] is list
+            && request.resource.data.reactions[request.auth.uid].size() <= 20;
+          allow delete: if request.auth != null
+            && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+            && resource.data.uid == request.auth.uid;
+        }
+      }
+
+      // Only people who've added their calendar to the group can read or post in its chat.
+      match /messages/{messageId} {
+        allow read: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+        allow create: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'sentAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 100
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.sentAt == request.time;
+        // Senders can edit the text of their own messages (marking them edited) or delete them.
+        allow update: if request.auth != null
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.editedAt == request.time;
+        allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      }
+
+      // The group wishlist: things to do someday. Members can see and add wishes and say they're in
+      // (each person only touches their own vote); anyone in the group can take one off, which also
+      // happens when a wish is scheduled as an event.
+      match /wishes/{wishId} {
+        allow read: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+        allow create: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          && request.resource.data.keys().hasOnly(['title', 'notes', 'location', 'cost', 'createdBy', 'createdByName', 'createdAt', 'votes'])
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdByName is string
+          && request.resource.data.createdByName.size() <= 100
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 80
+          && request.resource.data.notes is string
+          && request.resource.data.notes.size() <= 300
+          && request.resource.data.location is string
+          && request.resource.data.location.size() <= 100
+          && request.resource.data.cost is string
+          && request.resource.data.cost.size() <= 40
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.votes.size() == 0;
+        allow update: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
+          && request.resource.data.votes.diff(resource.data.votes).affectedKeys().hasOnly([request.auth.uid]);
+        allow delete: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+      }
+
+      // The group's video call: one document that says which private room the call is in. Members can
+      // read it, start a call (which replaces the old one), and end it (which only sets endedAt).
+      match /call/{callId} {
+        allow read: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+        allow create, update: if request.auth != null
+          && callId == 'current'
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          && request.resource.data.keys().hasOnly(['room', 'startedBy', 'startedByName', 'startedAt', 'endedAt'])
+          && request.resource.data.room is string
+          && request.resource.data.room.matches('grouptivities-[a-z0-9]{20}')
+          && request.resource.data.startedBy == request.auth.uid
+          && request.resource.data.startedByName is string
+          && request.resource.data.startedByName.size() <= 100
+          && request.resource.data.startedAt == request.time
+          && request.resource.data.endedAt == null;
+        allow update: if request.auth != null
+          && callId == 'current'
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['endedAt'])
+          && request.resource.data.endedAt == request.time;
+      }
+
+      // What the group is watching together: one document with the YouTube video and where it is up to.
+      // Members can read it, share a video, share a pause or skip, and stop watching (delete it).
+      match /watch/{watchId} {
+        allow read, delete: if request.auth != null
+          && watchId == 'current'
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+        allow create, update: if request.auth != null
+          && watchId == 'current'
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          && request.resource.data.keys().hasOnly(['videoId', 'playing', 'position', 'updatedAt', 'updatedBy', 'updatedByName'])
+          && request.resource.data.videoId is string
+          && request.resource.data.videoId.matches('[A-Za-z0-9_-]{11}')
+          && request.resource.data.playing is bool
+          && request.resource.data.position is number
+          && request.resource.data.position >= 0
+          && request.resource.data.position <= 86400
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.updatedByName is string
+          && request.resource.data.updatedByName.size() <= 100;
+      }
+
+      // The group's memories: photos and captions. Members can see them and add their own; anyone can heart
+      // one (each person only touches their own heart); only the person who added a memory can delete it.
+      match /memories/{memoryId} {
+        allow read: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+        allow create: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          && request.resource.data.keys().hasOnly(['photo', 'caption', 'eventId', 'eventTitle', 'eventStart', 'createdBy', 'createdByName', 'createdAt', 'hearts'])
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdByName is string
+          && request.resource.data.createdByName.size() <= 100
+          && request.resource.data.photo is string
+          && request.resource.data.photo.size() <= 250000
+          && request.resource.data.caption is string
+          && request.resource.data.caption.size() <= 140
+          && (request.resource.data.photo.size() > 0 || request.resource.data.caption.size() > 0)
+          && request.resource.data.eventId is string
+          && request.resource.data.eventId.size() <= 64
+          && request.resource.data.eventTitle is string
+          && request.resource.data.eventTitle.size() <= 80
+          && request.resource.data.eventStart is string
+          && request.resource.data.eventStart.size() <= 40
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.hearts.size() == 0;
+        allow update: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hearts'])
+          && request.resource.data.hearts.diff(resource.data.hearts).affectedKeys().hasOnly([request.auth.uid]);
+        allow delete: if request.auth != null && resource.data.createdBy == request.auth.uid;
+      }
+
+      // Live basketball matches between two group members. Anyone in the group can see
+      // matches (to join one that's waiting); the host starts one, a groupmate joins it,
+      // and only the two players can finish it. The host can take it down.
+      match /matches/{matchId} {
+        allow read: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+        allow create: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          && request.resource.data.keys().hasOnly(['hostUid', 'hostName', 'hostToy', 'guestUid', 'guestName', 'guestToy', 'status', 'createdAt'])
+          && request.resource.data.hostUid == request.auth.uid
+          && request.resource.data.hostName is string
+          && request.resource.data.hostName.size() <= 100
+          && request.resource.data.hostToy in ['glowy', 'puppy', 'seal', 'otter']
+          && request.resource.data.guestUid == ''
+          && request.resource.data.guestName == ''
+          && request.resource.data.status == 'waiting'
+          && request.resource.data.createdAt == request.time;
+        allow update: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          && (
+            // Someone in the group joining a match that's still waiting.
+            (resource.data.status == 'waiting'
+              && resource.data.hostUid != request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'guestUid', 'guestName', 'guestToy'])
+              && request.resource.data.status == 'playing'
+              && request.resource.data.guestUid == request.auth.uid
+              && request.resource.data.guestName is string
+              && request.resource.data.guestName.size() <= 100
+              && request.resource.data.guestToy in ['glowy', 'puppy', 'seal', 'otter'])
+            // One of the two players saying the match is over.
+            || ((resource.data.hostUid == request.auth.uid || resource.data.guestUid == request.auth.uid)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+              && request.resource.data.status == 'finished')
+            // One of the two players noting who won (once), for the group leaderboard. An empty winner is a tie.
+            || ((resource.data.hostUid == request.auth.uid || resource.data.guestUid == request.auth.uid)
+              && resource.data.status == 'finished'
+              && !('winnerUid' in resource.data)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['winnerUid'])
+              && request.resource.data.winnerUid is string
+              && request.resource.data.winnerUid.size() <= 128
+              && (request.resource.data.winnerUid == '' || request.resource.data.winnerUid == resource.data.hostUid || request.resource.data.winnerUid == resource.data.guestUid))
+          );
+        allow delete: if request.auth != null && resource.data.hostUid == request.auth.uid;
+
+        // Each player's own live position, ball, and score. Only they can write it; the group can read it.
+        match /live/{playerUid} {
+          allow read: if request.auth != null
+            && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+          allow create, update: if request.auth != null
+            && request.auth.uid == playerUid
+            && (get(/databases/$(database)/documents/groups/$(groupId)/matches/$(matchId)).data.hostUid == request.auth.uid
+              || get(/databases/$(database)/documents/groups/$(groupId)/matches/$(matchId)).data.guestUid == request.auth.uid)
+            && request.resource.data.keys().hasOnly(['pose', 'ball', 'score', 'done'])
+            && request.resource.data.score is number
+            && request.resource.data.score >= 0
+            && request.resource.data.score <= 500
+            && request.resource.data.done is bool;
+          allow delete: if request.auth != null && request.auth.uid == playerUid;
+        }
+      }
+
+      // Each member's game results for the group leaderboard: best solo Basketball score, Karts races won, and
+      // whether they finished Gulp and Squish Room. Members can see everyone's; each person can only write their own.
+      match /scores/{uid} {
+        allow read: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+        allow create, update: if request.auth != null
+          && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          && request.resource.data.keys().hasOnly(['name', 'basketball', 'kartWins', 'gulp', 'room', 'updatedAt'])
+          && request.resource.data.get('kartWins', 0) is int
+          && request.resource.data.get('kartWins', 0) >= 0
+          && request.resource.data.get('kartWins', 0) <= 10
+          && request.resource.data.get('gulp', false) is bool
+          && request.resource.data.get('room', false) is bool
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 100
+          && request.resource.data.basketball is number
+          && request.resource.data.basketball >= 0
+          && request.resource.data.basketball <= 500
+          && request.resource.data.updatedAt == request.time;
+      }
+
+      // The group playlist: members can see it and add Spotify, Apple Music, or YouTube links;
+      // only the person who added something can remove it.
+      match /music/{trackId} {
+        allow read: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+        allow create: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'url', 'addedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 100
+          && request.resource.data.url is string
+          && request.resource.data.url.size() <= 300
+          && request.resource.data.url.matches('https://(open[.]spotify[.]com|music[.]apple[.]com|www[.]youtube[.]com)/.*')
+          && request.resource.data.addedAt == request.time;
+        allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      }
+    }
+
+    // Profiles: any signed-in person can see them; only the owner can change theirs.
+    match /profiles/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['displayName', 'about', 'avatarType', 'googlePhotoURL', 'photoData', 'emoji', 'emojiColor', 'animal', 'updatedAt'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 40
+        && request.resource.data.about is string
+        && request.resource.data.about.size() <= 200
+        && request.resource.data.avatarType in ['google', 'photo', 'emoji', 'animal']
+        && (!('animal' in request.resource.data) || request.resource.data.animal in ['glowy', 'puppy', 'seal', 'otter'])
+        && request.resource.data.photoData is string
+        && request.resource.data.photoData.size() <= 200000
+        && request.resource.data.emoji is string
+        && request.resource.data.emoji.size() <= 16;
+    }
+
+    // Each person's app settings (theme, mode, extras) are private to them.
+    match /users/{uid}/settings/preferences {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['theme', 'customColor', 'highlightColor', 'mode', 'calendarToys', 'squishTab', 'gamesTab', 'menuOrder'])
+        && request.resource.data.theme is string
+        && request.resource.data.customColor is string
+        && request.resource.data.customColor.size() == 7
+        && (!('highlightColor' in request.resource.data)
+          || (request.resource.data.highlightColor is string
+            && (request.resource.data.highlightColor.size() == 0 || request.resource.data.highlightColor.size() == 7)))
+        && request.resource.data.mode in ['system', 'light', 'dark']
+        && request.resource.data.calendarToys is bool
+        && request.resource.data.squishTab is bool
+        && (!('gamesTab' in request.resource.data) || request.resource.data.gamesTab is bool)
+        && request.resource.data.menuOrder is list
+        && request.resource.data.menuOrder.size() <= 12;
+    }
+
+    // Each person's links to the Google Calendar copies of events they're going to.
+    match /users/{uid}/eventLinks/{linkId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['googleEventId'])
+        && request.resource.data.googleEventId is string;
+    }
+
+    // Each person's list of their groups is private to them.
+    match /users/{uid}/groups/{groupId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'lastUsedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
+    }
+  }
+}

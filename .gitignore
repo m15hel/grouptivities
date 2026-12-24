@@ -1,0 +1,25 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+node_modules/
+dist/
+.env
+xcuserdata/
+DerivedData/
+__pycache__/
+.venv/
+*.local
+*.log
+.firebase/
+
+# Kept out of Git for now
+ai-logs/
+.env
+.env.*
+!.env.example
