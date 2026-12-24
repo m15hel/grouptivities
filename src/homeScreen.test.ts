@@ -21,3 +21,20 @@ describe("the home screen stays minimal", () => {
     expect(css).not.toContain(".step-number");
   });
 });
+
+describe("the privacy policy", () => {
+  const policy = readFileSync(new URL("../public/privacy.html", import.meta.url), "utf8");
+
+  it("is linked from the home screen", () => {
+    expect(mainSource).toContain('<a href="/privacy.html">Privacy policy</a>');
+  });
+
+  it("says what calendar data is saved and makes Google's Limited Use promise", () => {
+    expect(policy).toContain("past 30 days and the next 14 days");
+    expect(policy).toContain("Limited Use requirements");
+  });
+
+  it("has a real contact address, not the placeholder", () => {
+    expect(policy).not.toContain("CONTACT_EMAIL");
+  });
+});

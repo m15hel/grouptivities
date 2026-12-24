@@ -10,7 +10,7 @@ Open https://whens-everyone-free.web.app, sign in with Google, and start a group
 
 <img src="docs/home.webp" alt="The home screen, listing your groups with a New group button" width="420">
 
-Google sign-in is still in testing mode, so only accounts the owner has added as test users can sign in. Anyone else sees "Access blocked".
+Google hasn't verified the app yet, so the first time you sign in Google shows a "Google hasn't verified this app" warning. To continue, click **Advanced**, then **Go to whens-everyone-free.web.app**. Until it is verified, Google allows up to 100 people to sign in. The [privacy policy](https://whens-everyone-free.web.app/privacy.html) explains what the app reads from your calendar and who can see it.
 
 Inside a group you'll find:
 

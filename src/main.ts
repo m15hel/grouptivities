@@ -238,6 +238,7 @@ function showHomePage(firestore: Firestore): void {
         <ul id="my-groups-list" class="group-list"></ul>
         <button id="home-sign-in" type="button" hidden>Sign in with Google</button>
       </section>
+      <footer class="home-footer"><a href="/privacy.html">Privacy policy</a></footer>
     </main>
   `;
   // Plush stickers, unless the person turned decorations off in Settings.

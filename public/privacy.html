@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Privacy Policy · Grouptivities</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #f3f7fc;
+        --panel: #ffffff;
+        --text: #1d2433;
+        --muted: #5a6477;
+        --accent: #1f7a99;
+        --border: #dde5ef;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #303030;
+          --panel: #3a3a3a;
+          --text: #f1f1f1;
+          --muted: #c2c2c2;
+          --accent: #7cc7e0;
+          --border: #4a4a4a;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Nunito", system-ui, sans-serif;
+        line-height: 1.6;
+      }
+      main {
+        max-width: 720px;
+        margin: 32px auto;
+        padding: 32px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+      }
+      h1 {
+        margin-top: 0;
+        font-weight: 800;
+      }
+      h2 {
+        margin-top: 32px;
+        font-size: 1.2rem;
+      }
+      a {
+        color: var(--accent);
+      }
+      .muted {
+        color: var(--muted);
+      }
+      @media (max-width: 760px) {
+        main {
+          margin: 16px;
+          padding: 20px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p><a href="/">← Grouptivities</a></p>
+      <h1>Privacy Policy</h1>
+      <p class="muted">Last updated December 24, 2026</p>
+
+      <p>
+        Grouptivities is a small web app, run by one person, that helps a group find times when everyone is free by
+        combining their Google Calendars. This page explains what it collects, who can see it, and how to remove it.
+      </p>
+
+      <h2>What Grouptivities collects</h2>
+      <ul>
+        <li>
+          <strong>Your Google account basics:</strong> your name, email address and profile picture, from Google
+          sign-in.
+        </li>
+        <li>
+          <strong>Your Google Calendar events:</strong> when you press "Update my calendar", the app reads your
+          main calendar's events from the past 30 days and the next 14 days and saves each event's name, start time
+          and end time. Events marked private are saved as "Busy" with no name. It does not save event descriptions,
+          locations or guest lists.
+        </li>
+        <li>
+          <strong>What you add in the app:</strong> your profile (display name, about me, and a picture you choose or
+          upload), chat messages, events and RSVPs, comments and reactions, shared music and video links, memories,
+          wish list items, game scores, your settings, and the email addresses you type to invite someone to a group.
+        </li>
+      </ul>
+
+      <h2>How it is used</h2>
+      <ul>
+        <li>
+          Your saved calendar events are used only to show your group the heatmap, best times, combined calendar and
+          the schedule chat.
+        </li>
+        <li>
+          When you create an event or tap "I'm going", the app adds that event to your Google Calendar, and removes
+          it if you cancel. It does not change or delete any other event on your calendar.
+        </li>
+        <li>
+          A small AI model runs inside your own browser to spot events that are really free time (like "Break"). Your
+          event names are not sent anywhere for this.
+        </li>
+        <li>Your data is not sold, not used for ads, and not shared with anyone outside the app except as below.</li>
+      </ul>
+
+      <h2>Who can see your information</h2>
+      <ul>
+        <li>
+          <strong>Your groups:</strong> the point of the app is sharing. Anyone signed in who has a group's invite
+          link can see the names and times of the calendar events you saved to that group, its chat, its events and
+          the other things posted in it. Only share invite links with people you trust.
+        </li>
+        <li><strong>Your profile</strong> (display name, about me and picture) can be seen by signed-in users.</li>
+        <li><strong>Your settings</strong> are private to you.</li>
+      </ul>
+
+      <h2>Where it is stored</h2>
+      <p>
+        Data is stored in Google Firebase (Firestore), and the site is hosted on Firebase Hosting. Your settings and
+        the AI's results are also kept in your browser so pages load faster.
+      </p>
+
+      <h2>Other services the app uses</h2>
+      <ul>
+        <li><strong>Google</strong>: sign-in, Google Calendar, Firebase, Google Maps links and Google Fonts.</li>
+        <li><strong>Jitsi Meet</strong>: video calls you start in the Connect section.</li>
+        <li><strong>YouTube, Spotify and Apple Music</strong>: players for links you paste, and Apple's search when you look up a song.</li>
+        <li><strong>Photon (komoot)</strong>: place suggestions as you type an event location.</li>
+        <li><strong>Hugging Face</strong>: the one-time download of the in-browser AI model.</li>
+      </ul>
+      <p>These services follow their own privacy policies when you use these features.</p>
+
+      <h2>Google user data</h2>
+      <p>
+        Grouptivities' use and transfer of information received from Google APIs to any other app will adhere to the
+        <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+        including the Limited Use requirements.
+      </p>
+
+      <h2>Removing your data</h2>
+      <ul>
+        <li>Leaving a group removes your calendar events from that group.</li>
+        <li>You can edit or delete your own chat messages, events and comments.</li>
+        <li>
+          You can take away Grouptivities' access to your Google account at any time at
+          <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.
+        </li>
+        <li>To have everything about you deleted, email the address below and it will be removed.</li>
+      </ul>
+
+      <h2>Contact</h2>
+      <p>Questions or deletion requests: <a href="mailto:cs124appmandc@gmail.com">cs124appmandc@gmail.com</a></p>
+    </main>
+  </body>
+</html>

@@ -2886,6 +2886,14 @@ main.home {
   margin-top: 8px;
 }
 
+.home-footer {
+  font-size: 14px;
+}
+
+.home-footer a {
+  color: var(--muted);
+}
+
 .home-groups #home-sign-in {
   width: 100%;
   margin-top: 14px;
