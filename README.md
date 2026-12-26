@@ -49,6 +49,3 @@ Run the tests with `npm test`. To publish your own copy, run `npx firebase login
 
 TypeScript and Vite; Firebase for Google sign-in, the Firestore database and hosting; the Google Calendar API; three.js for the 3D games; and Transformers.js, which runs a small AI model in the browser to spot "free time" events. Tests use Vitest.
 
-## How it was made
-
-I built Grouptivities by directing [Claude Code](https://claude.com/claude-code): I decided what to build and tried each feature, and Claude Code wrote the code. [`PLAN.md`](PLAN.md) records the features, decisions and problems along the way.
